@@ -8,6 +8,7 @@ const supplierSchema = new Schema(
     contactName: { type: String, trim: true },
     phone: { type: String, trim: true },
     gstin: { type: String, trim: true, uppercase: true },
+    location: { type: String, trim: true },
     materialIds: [{ type: Schema.Types.ObjectId, ref: "RawMaterial" }],
     creditLimit: { type: Number, min: 0 },
     bankDetails: { type: String, trim: true },

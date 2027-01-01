@@ -41,6 +41,7 @@ const schemas: Record<string, Schema> = {
       contactName: { type: "string" },
       phone: { type: "string" },
       gstin: { type: "string" },
+      location: { type: "string" },
       creditLimit: { type: "number" },
       bankDetails: { type: "string" },
       status: { type: "string", enum: ["active", "blocked"] },
@@ -281,7 +282,7 @@ const paths: Record<string, Schema> = {
   // ---- Suppliers ----
   "/suppliers": {
     get: { tags: ["Suppliers"], summary: "List suppliers", parameters: [{ name: "q", in: "query", schema: { type: "string" } }, { name: "status", in: "query", schema: { type: "string" } }], responses: { 200: ok("Suppliers", { type: "object", properties: { suppliers: { type: "array", items: ref("Supplier") } } }) } },
-    post: { tags: ["Suppliers"], summary: "Add a supplier (Accountant)", requestBody: body({ type: "object", required: ["name"], properties: { name: { type: "string" }, contactName: { type: "string" }, phone: { type: "string" }, gstin: { type: "string" }, creditLimit: { type: "number" }, openingBalance: { type: "number" } } }), responses: { 201: created("Created", { type: "object", properties: { supplier: ref("Supplier") } }), ...responses400_401_403_404 } },
+    post: { tags: ["Suppliers"], summary: "Add a supplier (Accountant)", requestBody: body({ type: "object", required: ["name"], properties: { name: { type: "string" }, contactName: { type: "string" }, phone: { type: "string" }, gstin: { type: "string" }, location: { type: "string" }, creditLimit: { type: "number" }, openingBalance: { type: "number" } } }), responses: { 201: created("Created", { type: "object", properties: { supplier: ref("Supplier") } }), ...responses400_401_403_404 } },
   },
   "/suppliers/{id}": {
     get: { tags: ["Suppliers"], summary: "Supplier detail with merged purchase/payment ledger", parameters: [idParam()], responses: { 200: ok("Detail", { type: "object", properties: { supplier: ref("Supplier"), ledger: { type: "array", items: { type: "object" } } } }), 404: errorResponse } },
@@ -399,7 +400,10 @@ const paths: Record<string, Schema> = {
 
   // ---- Driver app (driver-authenticated, self-scoped) ----
   "/driver-app/me": { get: { tags: ["Driver App"], summary: "My profile", security: [{ driverCookieAuth: [] }], responses: { 200: ok("Driver", { type: "object", properties: { driver: ref("Driver") } }), 401: errorResponse } } },
-  "/driver-app/orders": { get: { tags: ["Driver App"], summary: "My assigned orders", security: [{ driverCookieAuth: [] }], parameters: [{ name: "status", in: "query", schema: { type: "string" } }], responses: { 200: ok("Orders", { type: "object", properties: { orders: { type: "array", items: ref("Order") } } }), 401: errorResponse } } },
+  "/driver-app/orders": {
+    get: { tags: ["Driver App"], summary: "My assigned orders", security: [{ driverCookieAuth: [] }], parameters: [{ name: "status", in: "query", schema: { type: "string" } }], responses: { 200: ok("Orders", { type: "object", properties: { orders: { type: "array", items: ref("Order") } } }), 401: errorResponse } },
+    post: { tags: ["Driver App"], summary: "Book a new order for a shop on my route", security: [{ driverCookieAuth: [] }], requestBody: body({ type: "object", required: ["shopId", "date", "lines"], properties: { shopId: { type: "string" }, date: { type: "string" }, lines: { type: "array", items: { type: "object", properties: { productId: { type: "string" }, qty: { type: "number" } } } } } }), responses: { 201: created("Created", { type: "object", properties: { order: ref("Order") } }), ...responses400_401_403_404 } },
+  },
   "/driver-app/orders/{id}/deliver": { post: { tags: ["Driver App"], summary: "Confirm delivery of my own order", security: [{ driverCookieAuth: [] }], parameters: [idParam()], requestBody: body({ type: "object", required: ["lines"], properties: { lines: { type: "array", items: { type: "object", properties: { productId: { type: "string" }, actualQty: { type: "number" } } } }, date: { type: "string" } } }), responses: { 200: ok("Delivered", { type: "object", properties: { order: ref("Order"), invoice: ref("Invoice") } }), ...responses400_401_403_404 } } },
   "/driver-app/van-stock": { get: { tags: ["Driver App"], summary: "My current van stock", security: [{ driverCookieAuth: [] }], responses: { 200: ok("Van stock", { type: "object", properties: { vanStock: { type: "array", items: ref("VanStockEntry") } } }), 401: errorResponse } } },
   "/driver-app/van-stock/return": { post: { tags: ["Driver App"], summary: "Return my unsold van stock to the godown", security: [{ driverCookieAuth: [] }], requestBody: body({ type: "object", required: ["productId", "qty"], properties: { productId: { type: "string" }, qty: { type: "number" }, date: { type: "string" } } }), responses: { 200: ok("Updated", { type: "object", properties: { vanStock: ref("VanStockEntry") } }), ...responses400_401_403_404 } } },

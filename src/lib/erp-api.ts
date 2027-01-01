@@ -6,6 +6,7 @@ export type Supplier = {
   contactName?: string;
   phone?: string;
   gstin?: string;
+  location?: string;
   creditLimit?: number;
   bankDetails?: string;
   status: "active" | "blocked";

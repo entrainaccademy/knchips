@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { buttonClass, errorClass, inputClass } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 import { apiSend, messageOf } from "@/lib/client-api";
 
 export function LoginForm() {
@@ -29,14 +30,25 @@ export function LoginForm() {
     <form method="post" onSubmit={submit} className="space-y-4">
       <label className="block space-y-1 text-sm font-medium">
         <span>Email</span>
-        <input name="email" type="email" autoComplete="username" required className={inputClass} />
+        <input name="email" type="email" autoComplete="username" required autoFocus className={inputClass} />
       </label>
       <label className="block space-y-1 text-sm font-medium">
         <span>Password</span>
-        <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
+        <PasswordInput name="password" autoComplete="current-password" required />
       </label>
-      {error && <p role="alert" className={errorClass}>{error}</p>}
-      <button disabled={pending} className={`${buttonClass} w-full`}>
+      {error && (
+        <p role="alert" className={`${errorClass} flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 dark:bg-red-950/40`}>
+          <span aria-hidden>⚠</span>
+          {error}
+        </p>
+      )}
+      <button disabled={pending} className={`${buttonClass} flex w-full items-center justify-center gap-2`}>
+        {pending && (
+          <span
+            aria-hidden
+            className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+          />
+        )}
         {pending ? "Signing in…" : "Sign in"}
       </button>
     </form>

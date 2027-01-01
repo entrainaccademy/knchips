@@ -13,6 +13,7 @@ const createSchema = z.object({
   contactName: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(30).optional(),
   gstin: z.string().trim().max(20).optional(),
+  location: z.string().trim().max(300).optional(),
   creditLimit: z.number().min(0).optional(),
   bankDetails: z.string().trim().max(500).optional(),
   openingBalance: z.number().optional(),

@@ -17,6 +17,12 @@ import { writeAudit } from "./services/audit.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+const orderLineSchema = z.object({ productId: z.string().min(1), qty: z.number().positive() });
+const createOrderSchema = z.object({
+  shopId: z.string().min(1),
+  date: z.string().trim().min(1),
+  lines: z.array(orderLineSchema).min(1, "Add at least one product line"),
+});
 const deliverLineSchema = z.object({ productId: z.string().min(1), actualQty: z.number().min(0) });
 const deliverSchema = z.object({ lines: z.array(deliverLineSchema).min(1), date: z.string().trim().min(1).optional() });
 const vanReturnSchema = z.object({ productId: z.string().min(1), qty: z.number().positive(), date: z.string().trim().min(1).optional() });
@@ -43,6 +49,30 @@ export function driverAppRoutes() {
     if (status) filter.status = status;
     const orders = await Order.find(filter).sort({ createdAt: -1 }).lean();
     res.json({ orders: orders.map((o) => ({ ...o, id: String(o._id) })) });
+  });
+
+  router.post("/orders", async (req, res) => {
+    const input = createOrderSchema.parse(req.body);
+    const driverName = res.locals.driver.name;
+    const shop = await Shop.findById(input.shopId);
+    if (!shop || shop.status !== "active") throw new HttpError(404, "Shop not found or not active");
+    if (shop.driverName !== driverName) throw new HttpError(403, "This shop isn't on your route");
+
+    const lines = [];
+    for (const line of input.lines) {
+      const product = await Product.findById(line.productId);
+      if (!product || product.status !== "active") throw new HttpError(404, "Product not found or not active");
+      lines.push({ product: product._id, productName: product.name, qty: line.qty, rate: product.price, amount: line.qty * product.price });
+    }
+    const total = lines.reduce((sum, l) => sum + l.amount, 0);
+    const balance = await computeShopBalance(String(shop._id), shop.openingBalance);
+    if (shop.creditLimit !== undefined && shop.creditLimit !== null && balance + total > shop.creditLimit) {
+      throw new HttpError(400, `This order would push ${shop.name} over its credit limit of ₹${shop.creditLimit}`);
+    }
+
+    const order = await Order.create({ shop: shop._id, shopName: shop.name, driverName, date: input.date, lines, total, createdBy: driverName });
+    await writeAudit("order", String(order._id), "create", res.locals.driver, null, order.toObject());
+    res.status(201).json({ order: { ...order.toObject(), id: String(order._id) } });
   });
 
   router.post("/orders/:id/deliver", async (req, res) => {

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { buttonClass, errorClass, inputClass } from "@/components/ui";
+import { PasswordInput } from "@/components/password-input";
 import { apiSend, messageOf } from "@/lib/client-api";
 
 export function AddUserForm() {
@@ -39,7 +40,7 @@ export function AddUserForm() {
         </label>
         <label className="space-y-1 text-sm">
           <span>Password (at least 8 characters)</span>
-          <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
+          <PasswordInput name="password" required minLength={8} autoComplete="new-password" />
         </label>
         <label className="space-y-1 text-sm">
           <span>Role</span>
