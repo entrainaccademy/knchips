@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireDriverAuth } from "../middleware/driverAuth.js";
 import { HttpError } from "../middleware/errors.js";
-import { toPublicDriver } from "../models/Driver.js";
+import { Driver, toPublicDriver } from "../models/Driver.js";
+import { hashPassword, pinSchema, verifyPassword } from "../utils/password.js";
 import { Order } from "./models/order.js";
 import { VanStock } from "./models/vanStock.js";
 import { Shop } from "./models/shop.js";
@@ -29,6 +30,12 @@ const vanReturnSchema = z.object({ productId: z.string().min(1), qty: z.number()
 const collectionSchema = z.object({ shopId: z.string().min(1), amount: z.number().positive(), method: z.enum(COLLECTION_METHODS), date: z.string().trim().min(1), reference: z.string().trim().max(100).optional() });
 const returnSchema = z.object({ shopId: z.string().min(1), productId: z.string().min(1), qty: z.number().positive(), condition: z.enum(RETURN_CONDITIONS), date: z.string().trim().min(1).optional() });
 const settlementSchema = z.object({ date: z.string().trim().min(1), closingStock: z.number().min(0).optional(), cashHandedOver: z.number().min(0), digitalReceipts: z.number().min(0) });
+const changePinSchema = z.object({ currentPin: z.string().min(1, "Enter your current PIN"), newPin: pinSchema });
+
+async function withShopBalance(shop: { _id: unknown; openingBalance: number; toObject: () => Record<string, unknown> }) {
+  const balance = await computeShopBalance(String(shop._id), shop.openingBalance);
+  return { ...shop.toObject(), id: String(shop._id), balance };
+}
 
 /**
  * The driver-facing app surface: every route here is scoped to the signed-in driver's own name,
@@ -41,6 +48,35 @@ export function driverAppRoutes() {
 
   router.get("/me", (_req, res) => {
     res.json({ driver: toPublicDriver(res.locals.driver) });
+  });
+
+  router.post("/change-pin", async (req, res) => {
+    const input = changePinSchema.parse(req.body);
+    const driver = await Driver.findById(res.locals.driver._id).select("+pinHash");
+    if (!driver) throw new HttpError(404, "Driver not found");
+    const valid = await verifyPassword(input.currentPin, driver.pinHash);
+    if (!valid) throw new HttpError(401, "Current PIN is incorrect");
+    driver.pinHash = await hashPassword(input.newPin);
+    await driver.save();
+    await writeAudit("driver", String(driver._id), "change-pin", res.locals.driver, null, null);
+    res.status(204).end();
+  });
+
+  router.get("/shops", async (_req, res) => {
+    const shops = await Shop.find({ driverName: res.locals.driver.name, status: "active" }).sort({ name: 1 });
+    res.json({ shops: await Promise.all(shops.map(withShopBalance)) });
+  });
+
+  router.get("/products", async (_req, res) => {
+    const products = await Product.find({ status: "active" }).sort({ name: 1 }).lean();
+    res.json({ products: products.map((p) => ({ ...p, id: String(p._id) })) });
+  });
+
+  router.get("/orders/:id", async (req, res) => {
+    const order = await Order.findById(req.params.id).lean();
+    if (!order) throw new HttpError(404, "Order not found");
+    if (order.driverName !== res.locals.driver.name) throw new HttpError(403, "This order isn't assigned to you");
+    res.json({ order: { ...order, id: String(order._id) } });
   });
 
   router.get("/orders", async (req, res) => {
@@ -104,6 +140,11 @@ export function driverAppRoutes() {
     res.json({ vanStock: { ...updated.toObject(), id: String(updated._id) } });
   });
 
+  router.get("/collections", async (_req, res) => {
+    const collections = await Collection.find({ driverName: res.locals.driver.name }).sort({ createdAt: -1 }).lean();
+    res.json({ collections: collections.map((c) => ({ ...c, id: String(c._id) })) });
+  });
+
   router.post("/collections", async (req, res) => {
     const input = collectionSchema.parse(req.body);
     const shop = await Shop.findById(input.shopId);
@@ -123,6 +164,11 @@ export function driverAppRoutes() {
     });
     await writeAudit("collection", String(collection._id), "create", res.locals.driver, null, collection.toObject());
     res.status(201).json({ collection: { ...collection.toObject(), id: String(collection._id) } });
+  });
+
+  router.get("/returns", async (_req, res) => {
+    const returns = await Return.find({ driverName: res.locals.driver.name }).sort({ createdAt: -1 }).lean();
+    res.json({ returns: returns.map((r) => ({ ...r, id: String(r._id) })) });
   });
 
   router.post("/returns", async (req, res) => {
