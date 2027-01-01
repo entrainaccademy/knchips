@@ -22,21 +22,21 @@ export function PasswordInput(
   props: React.InputHTMLAttributes<HTMLInputElement>,
 ) {
   const [visible, setVisible] = useState(false);
+  const { className = "", ...inputProps } = props;
 
   return (
     <div className="relative">
       <input
-        {...props}
+        {...inputProps}
         type={visible ? "text" : "password"}
-        className={`${inputClass} pr-10`}
+        className={`${className || inputClass} pr-12`}
       />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? "Hide password" : "Show password"}
         aria-pressed={visible}
-        tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex items-center px-3 text-foreground/50 hover:text-foreground/80"
+        className="absolute inset-y-1 right-1 flex min-w-11 items-center justify-center rounded-lg text-[#657b6c] hover:bg-[#eef5ef] hover:text-[#176245] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176245]"
       >
         <EyeIcon open={visible} />
       </button>
