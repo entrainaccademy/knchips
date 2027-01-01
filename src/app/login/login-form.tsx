@@ -17,7 +17,7 @@ export function LoginForm() {
       await apiSend("POST", "/auth/login", { email: form.get("email"), password: form.get("password") });
       // A full page load drops anything cached for a previous user.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/dashboard");
+      window.location.assign("/");
     } catch (err) {
       setError(messageOf(err));
       setPending(false);

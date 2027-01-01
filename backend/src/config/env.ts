@@ -7,6 +7,7 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, "must be at least 32 characters"),
   SESSION_DAYS: z.coerce.number().positive().default(7),
   TRUST_PROXY: z.string().default("loopback"),
+  ERP_SEED_DEMO: z.enum(["true", "false"]).default("false"),
 });
 
 const parsed = schema.safeParse(process.env);

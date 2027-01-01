@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { User, type Role, type UserDoc } from "../models/User.js";
+import { User, type Role, type StaffRole, type UserDoc } from "../models/User.js";
 import { readSession, SESSION_COOKIE } from "../utils/session.js";
 import { HttpError } from "./errors.js";
 
@@ -26,4 +26,19 @@ export const requireRole =
   (_req, res, next) => {
     if (!roles.includes(res.locals.user.role)) throw new HttpError(403, "You don't have access to this");
     next();
+  };
+
+/**
+ * Gates a mutating action to specific staff roles. "Super Admin" and the base "admin" account
+ * role always pass, matching the nav-level access the UI already implies for them.
+ */
+export const requireStaffRole =
+  (...roles: StaffRole[]): RequestHandler =>
+  (_req, res, next) => {
+    const user = res.locals.user;
+    if (user.role === "admin" || user.staffRole === "Super Admin" || roles.includes(user.staffRole as StaffRole)) {
+      next();
+      return;
+    }
+    throw new HttpError(403, "Your role doesn't have access to this action");
   };

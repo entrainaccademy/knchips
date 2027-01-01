@@ -9,15 +9,18 @@ let mongo: MongoMemoryServer;
 let server: Server;
 let base: string;
 let User: typeof import("../src/models/User.js").User;
+let ErpWorkspace: typeof import("../src/erp/model.js").ErpWorkspace;
 let hashPassword: (password: string) => Promise<string>;
 let createApp: () => import("express").Express;
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
   process.env.NODE_ENV = "test";
+  process.env.ERP_SEED_DEMO = "true";
   process.env.MONGODB_URI = mongo.getUri("kn-chip-test");
   process.env.JWT_SECRET = "test-secret-that-is-long-enough-for-hs256";
   ({ User } = await import("../src/models/User.js"));
+  ({ ErpWorkspace } = await import("../src/erp/model.js"));
   ({ hashPassword } = await import("../src/utils/password.js"));
   ({ createApp } = await import("../src/app.js"));
   await mongoose.connect(process.env.MONGODB_URI);
@@ -31,6 +34,7 @@ beforeEach(async () => {
   await new Promise((resolve) => server.once("listening", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   await User.deleteMany({});
+  await ErpWorkspace.deleteMany({});
   const passwordHash = await hashPassword("password123");
   await User.create([
     { name: "Admin", email: "admin@example.com", role: "admin", passwordHash },
@@ -113,4 +117,25 @@ test("deactivating a user ends their session; admins can't lock themselves out",
   const self = await call(`/users/${idOf("admin@example.com")}`, { method: "PATCH", cookie, body: { role: "staff" } });
   assert.equal(self.status, 400);
   assert.equal((await call("/users/not-an-id", { method: "PATCH", cookie, body: {} })).status, 404);
+});
+
+test("ERP records persist across sessions and reject stale saves", async () => {
+  const admin = await login("admin@example.com");
+  const staff = await login("staff@example.com");
+  assert.equal((await call("/erp")).status, 401);
+  const initial = (await (await call("/erp", { cookie: admin })).json()) as { version: number; data: Record<string, Array<Record<string, string | number>>> };
+  assert.equal(initial.data.shops!.length, 6);
+  initial.data.shops![0]!.balance = 1234;
+  const saved = await call("/erp", { method: "PUT", cookie: admin, body: initial });
+  assert.equal(saved.status, 200);
+  const next = (await saved.json()) as typeof initial;
+  assert.equal(next.version, initial.version + 1);
+  const otherSession = (await (await call("/erp", { cookie: staff })).json()) as typeof initial;
+  assert.equal(otherSession.data.shops![0]!.balance, 1234);
+  assert.equal((await call("/erp", { method: "PUT", cookie: staff, body: initial })).status, 409);
+  assert.equal((await call("/erp", { method: "PUT", cookie: admin, body: { version: next.version, data: {} } })).status, 400);
+  assert.equal((await call("/erp/reset", { method: "POST", cookie: staff })).status, 403);
+  assert.equal((await call("/erp/reset", { method: "POST", cookie: admin })).status, 200);
+  const reset = (await (await call("/erp", { cookie: staff })).json()) as typeof initial;
+  assert.equal(reset.data.shops![0]!.balance, 2110);
 });

@@ -12,17 +12,17 @@ const cookieOptions: CookieOptions = {
   path: "/",
 };
 
-export function startSession(res: Response, userId: string) {
+export function startSession(res: Response, userId: string, cookieName: string = SESSION_COOKIE) {
   const token = jwt.sign({}, env.JWT_SECRET, {
     algorithm: "HS256",
     subject: userId,
     expiresIn: maxAgeSeconds,
   });
-  res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: maxAgeSeconds * 1000 });
+  res.cookie(cookieName, token, { ...cookieOptions, maxAge: maxAgeSeconds * 1000 });
 }
 
-export function endSession(res: Response) {
-  res.clearCookie(SESSION_COOKIE, cookieOptions);
+export function endSession(res: Response, cookieName: string = SESSION_COOKIE) {
+  res.clearCookie(cookieName, cookieOptions);
 }
 
 export function readSession(token: unknown): string | null {

@@ -3,7 +3,7 @@ import { isValidObjectId } from "mongoose";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
-import { ROLES, toPublicUser, User } from "../models/User.js";
+import { ROLES, STAFF_ROLES, toPublicUser, User } from "../models/User.js";
 import { hashPassword, passwordSchema } from "../utils/password.js";
 
 const createSchema = z.object({
@@ -11,11 +11,13 @@ const createSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email")),
   password: passwordSchema,
   role: z.enum(ROLES).default("staff"),
+  staffRole: z.enum(STAFF_ROLES).default("Super Admin"),
 });
 
 const updateSchema = z.object({
   name: z.string().trim().min(1, "Enter a name").max(100).optional(),
   role: z.enum(ROLES).optional(),
+  staffRole: z.enum(STAFF_ROLES).optional(),
   active: z.boolean().optional(),
 });
 
