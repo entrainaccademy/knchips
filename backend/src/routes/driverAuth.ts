@@ -29,12 +29,12 @@ export function driverAuthRoutes() {
     const driver = await Driver.findOne({ phone }).select("+pinHash");
     const valid = await verifyPassword(pin, driver?.pinHash);
     if (!driver || !valid || driver.status !== "active") throw new HttpError(401, "Wrong phone number or PIN");
-    startSession(res, String(driver._id), DRIVER_SESSION_COOKIE);
+    startSession(res, String(driver._id), DRIVER_SESSION_COOKIE, true);
     res.json({ driver: toPublicDriver(driver) });
   });
 
   router.post("/logout", (_req, res) => {
-    endSession(res, DRIVER_SESSION_COOKIE);
+    endSession(res, DRIVER_SESSION_COOKIE, true);
     res.status(204).end();
   });
 

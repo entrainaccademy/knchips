@@ -1,4 +1,5 @@
 import cookieParser from "cookie-parser";
+import cors from "cors";
 import express, { type RequestHandler } from "express";
 import helmet from "helmet";
 import mongoose from "mongoose";
@@ -58,6 +59,16 @@ export function createApp() {
     next();
   });
   app.use("/api/auth", authRoutes());
+  // The driver app isn't built yet. Once it has a real domain, set DRIVER_APP_ORIGINS (comma-
+  // separated, exact origins) and these two route groups alone become reachable cross-origin,
+  // with credentials so the driver session cookie still works. Everything else stays same-origin
+  // only — the staff app never needs this, it always goes through its own rewrite proxy.
+  const driverAppOrigins = env.DRIVER_APP_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean) ?? [];
+  if (driverAppOrigins.length > 0) {
+    const driverCors = cors({ origin: driverAppOrigins, credentials: true });
+    app.use("/api/driver-auth", driverCors);
+    app.use("/api/driver-app", driverCors);
+  }
   app.use("/api/driver-auth", driverAuthRoutes());
   app.use("/api/dashboard", dashboardRoutes());
   app.use("/api/users", userRoutes());
